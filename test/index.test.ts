@@ -538,6 +538,48 @@ test('async order preserved', async () => {
   ])
 })
 
+test('records both resolutions when an async spy calls itself', async () => {
+  const obj = {
+    method(value: number): Promise<number> {
+      if (value === 0) {
+        void obj.method(1)
+      }
+      return Promise.resolve(value)
+    },
+  }
+
+  const spied = spyOn(obj, 'method')
+  await obj.method(0)
+
+  expect(spied.calls).toEqual([[0], [1]])
+  expect(await Promise.all(spied.returns)).toEqual([1, 0])
+  expect(spied.resolves).toEqual([
+    ['ok', 1],
+    ['ok', 0],
+  ])
+})
+
+test('records a nested resolution separately from the outer rejection', async () => {
+  const error = new Error('outer call failed')
+  const obj = {
+    method(value: number): Promise<number> {
+      if (value === 0) {
+        void obj.method(1)
+        return Promise.reject(error)
+      }
+      return Promise.resolve(value)
+    },
+  }
+
+  const spied = spyOn(obj, 'method')
+  await expect(obj.method(0)).rejects.toBe(error)
+
+  expect(spied.resolves).toEqual([
+    ['ok', 1],
+    ['error', error],
+  ])
+})
+
 test('proto null', () => {
   const obj = Object.create(null)
 

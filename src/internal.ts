@@ -103,7 +103,6 @@ export function createInternalSpy<A extends any[], R>(
     // it can be undefined, if there is no mocking function
     let result: any
     let type: 'ok' | 'error' = 'ok'
-    const resultIndex = state.results.length
     if (state.impl) {
       try {
         if (new.target) {
@@ -120,13 +119,14 @@ export function createInternalSpy<A extends any[], R>(
       }
     }
     let resultTuple: ResultFn<R> = [type, result]
+    // Reentrant calls may have added results while the implementation was running.
+    const resultIndex = state.results.push(resultTuple) - 1
     if (isPromise(result)) {
       result.then(
         (r: any) => (state.resolves[resultIndex] = ['ok', r]),
         (e: any) => (state.resolves[resultIndex] = ['error', e])
       )
     }
-    state.results.push(resultTuple)
     return result
   } as SpyInternal<A, R>
 
