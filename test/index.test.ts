@@ -580,6 +580,97 @@ test('records a nested resolution separately from the outer rejection', async ()
   ])
 })
 
+test.each(['resolve', 'reject'] as const)(
+  'does not restore reset call state when an old promise %ss',
+  async (settle) => {
+    let resolve!: (value: string) => void
+    let reject!: (reason: Error) => void
+    const promise = new Promise<string>((yes, no) => {
+      resolve = yes
+      reject = no
+    })
+    const spied = spy(() => promise)
+    const returned = spied()
+    const previousResolves = spied.resolves
+    const failure = new Error('old call')
+
+    spied.reset()
+    if (settle === 'resolve') {
+      resolve('old value')
+      await returned
+    } else {
+      reject(failure)
+      await expect(returned).rejects.toBe(failure)
+    }
+
+    expect(spied.called).toBe(false)
+    expect(spied.callCount).toBe(0)
+    expect(spied.calls).toEqual([])
+    expect(spied.results).toEqual([])
+    expect(spied.returns).toEqual([])
+    expect(spied.resolves).toEqual([])
+    expect(previousResolves).toEqual([
+      settle === 'resolve' ? ['ok', 'old value'] : ['error', failure],
+    ])
+  }
+)
+
+test.each([
+  ['resolve', 'old-first'],
+  ['resolve', 'new-first'],
+  ['reject', 'old-first'],
+  ['reject', 'new-first'],
+] as const)(
+  'keeps resolutions separate across reset: %s, %s',
+  async (settle, order) => {
+    let resolveOld!: (value: string) => void
+    let rejectOld!: (reason: Error) => void
+    let resolveNew!: (value: string) => void
+    const oldPromise = new Promise<string>((resolve, reject) => {
+      resolveOld = resolve
+      rejectOld = reject
+    })
+    const newPromise = new Promise<string>((resolve) => (resolveNew = resolve))
+    const spied = spy((promise: Promise<string>) => promise)
+    const oldReturned = spied(oldPromise)
+    const previousResolves = spied.resolves
+    const failure = new Error('old call')
+
+    spied.reset()
+    const newReturned = spied(newPromise)
+    const finishOld = async () => {
+      if (settle === 'resolve') {
+        resolveOld('old value')
+        await oldReturned
+      } else {
+        rejectOld(failure)
+        await expect(oldReturned).rejects.toBe(failure)
+      }
+    }
+    const finishNew = async () => {
+      resolveNew('new value')
+      await newReturned
+    }
+
+    if (order === 'old-first') {
+      await finishOld()
+      expect(spied.resolves).toEqual([])
+      await finishNew()
+    } else {
+      await finishNew()
+      await finishOld()
+    }
+
+    expect(spied.callCount).toBe(1)
+    expect(spied.calls).toEqual([[newPromise]])
+    expect(spied.results).toEqual([['ok', newPromise]])
+    expect(spied.resolves).toEqual([['ok', 'new value']])
+    expect(previousResolves).toEqual([
+      settle === 'resolve' ? ['ok', 'old value'] : ['error', failure],
+    ])
+  }
+)
+
 test('proto null', () => {
   const obj = Object.create(null)
 
