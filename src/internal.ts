@@ -122,9 +122,10 @@ export function createInternalSpy<A extends any[], R>(
     // Reentrant calls may have added results while the implementation was running.
     const resultIndex = state.results.push(resultTuple) - 1
     if (isPromise(result)) {
+      const resolves = state.resolves
       result.then(
-        (r: any) => (state.resolves[resultIndex] = ['ok', r]),
-        (e: any) => (state.resolves[resultIndex] = ['error', e])
+        (r: any) => (resolves[resultIndex] = ['ok', r]),
+        (e: any) => (resolves[resultIndex] = ['error', e])
       )
     }
     return result
