@@ -121,6 +121,10 @@ export function internalSpyOn<T, K extends string & keyof T>(
       configurable: true,
       writable: true,
     }
+    // Allow restore to delete the spy even if the prototype is frozen.
+    if (originalDescriptorObject !== obj) {
+      desc.configurable = true
+    }
     if (accessType !== 'value') {
       delete desc.writable // getter/setter can't have writable attribute at all
     }

@@ -935,3 +935,25 @@ test('restore correctly restores the descriptor when inherited', () => {
   expect(foo.f()).toMatchInlineSnapshot(`"original"`)
   expect(Object.getOwnPropertyDescriptors(foo)).toMatchInlineSnapshot(`{}`)
 })
+
+test('restores a method inherited from a frozen prototype', () => {
+  const proto = Object.freeze({ run: () => 'original' })
+  const obj: typeof proto = Object.create(proto)
+  const spy = spyOn(obj, 'run', () => 'mocked')
+  expect(obj.run()).toBe('mocked')
+
+  spy.restore()
+
+  expect(obj.run).toBe(proto.run)
+  expect(Object.getOwnPropertyDescriptor(obj, 'run')).toBeUndefined()
+})
+
+test('restores a writable own method on a sealed object', () => {
+  const obj = Object.seal({ run: () => 'original' })
+  const spy = spyOn(obj, 'run', () => 'mocked')
+  expect(obj.run()).toBe('mocked')
+
+  spy.restore()
+
+  expect(obj.run()).toBe('original')
+})
